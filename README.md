@@ -2,8 +2,8 @@
 
 Weapons for DataCenter Tycoon, built with [DCT ModKit](https://github.com/MajinBarx/DCTModKit).
 
-> **In development.** The rules are tested outside the game only. Nothing has been confirmed in the running game yet, and
-> damage to machines and reactions of staff are switched off in the code until that is done.
+> **In development.** The mod loads and its tests pass in the game (1.0.2b, ModKit 0.9.0), and the reaction of staff was checked
+> there. Drawing and firing the weapons is not confirmed yet, and damage to machines is switched off in the code until it is.
 
 ## What it does
 

@@ -7,11 +7,11 @@ return function(DCT, cfg)
 
   -- Switches for effects on the save. They stay off until the way was checked in the running game (see CLAUDE.md):
   -- without that, a machine could end up broken with no way to repair it.
-  T.verified = { machines = false, staff = false }
+  T.verified = { machines = false, staff = true }
 
   local VISIBILITY, NO_COLOR = 0, { R = 0, G = 0, B = 0, A = 0 }
   local OK, WARNING, BROKEN, STARTING = 0, 1, 2, 3
-  local STAFF_COOLDOWN, MOOD_DROP, TARGET_DROP = 6, 3, 6
+  local STAFF_COOLDOWN, MOOD_DROP = 6, 3
 
   local book, staff_book, stunned = {}, {}, {}
   local staff, staff_at = {}, -1
@@ -140,7 +140,6 @@ return function(DCT, cfg)
       local m = list[i]
       if DCT.valid(m.Pawn) and m.Pawn:GetAddress() == e:GetAddress() then
         m.Mood = math.max(0, m.Mood - MOOD_DROP)
-        m.MoodTarget = math.max(0, m.MoodTarget - TARGET_DROP)
         break
       end
     end
