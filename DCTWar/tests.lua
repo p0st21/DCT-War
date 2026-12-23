@@ -1,0 +1,114 @@
+-- Tests of the pure rules, as { name, fn }. They run in the game (DCT.test) and outside it (tools/test.mjs).
+local W = require("weapons")
+local C = require("combat")
+
+local function same(a, b, what)
+  if a ~= b then error(string.format("%s: %s, expected %s", what, tostring(a), tostring(b)), 2) end
+end
+local function near(a, b, what)
+  if math.abs(a - b) > 1e-6 then error(string.format("%s: %s, expected %s", what, tostring(a), tostring(b)), 2) end
+end
+
+return {
+  { "weapons: the table is complete", function()
+    for _, id in ipairs(W.order) do
+      local w = assert(W.get(id), id)
+      assert(w.price > 0 and w.level >= 1 and w.level <= 12 and w.interval > 0 and w.range > 0, id)
+      if w.kind ~= "melee" then assert(w.mag > 0 and w.reload > 0 and w.pack > 0 and w.max_reserve >= w.pack, id) end
+    end
+  end },
+  { "weapons: buying", function()
+    same(W.can_buy("pistol", 1, 2500, false), true, "enough")
+    same(W.can_buy("pistol", 1, 2499, false), false, "too little money")
+    same(W.can_buy("rocket", 7, 1e9, false), false, "level too low")
+    same(W.can_buy("rocket", 1, 0, false, true), true, "free")
+    same(W.can_buy("pistol", 1, 1e9, true, true), false, "already owned")
+    same(W.can_buy("nuke", 12, 1e9, false), false, "unknown")
+    same(W.can_buy("pistol", nil, nil, false), false, "no save")
+  end },
+  { "weapons: ammo packs", function()
+    same(W.pack_room("pistol", 0), 48, "empty")
+    same(W.pack_room("pistol", 230), 10, "nearly full")
+    same(W.pack_room("pistol", 240), 0, "full")
+    same(W.pack_room("wrench", 0), 0, "wrench")
+  end },
+  { "weapons: switching skips what is not owned", function()
+    local own = { wrench = true, rifle = true }
+    same(W.next_owned("wrench", own, 1), "rifle", "next")
+    same(W.next_owned("rifle", own, 1), "wrench", "round")
+    same(W.next_owned("wrench", own, -1), "rifle", "back")
+    same(W.next_owned(nil, own, 1), "wrench", "first")
+    same(W.next_owned("wrench", { wrench = true }, 1), "wrench", "only one")
+    same(W.next_owned(nil, {}, 1), nil, "none")
+  end },
+  { "combat: semi-automatic needs a new press", function()
+    local g = C.gun(W.get("pistol"), { mag = 3, reserve = 0 })
+    same(C.trigger(g, 0, true, true), "shot", "press")
+    same(C.trigger(g, 1, false, true), nil, "held")
+    same(C.trigger(g, 1, true, true), "shot", "press again")
+    same(C.trigger(g, 1.05, true, true), nil, "too soon")
+    same(g.ammo.mag, 1, "rounds")
+  end },
+  { "combat: automatic fire keeps its rate", function()
+    local g, n = C.gun(W.get("rifle"), { mag = 30, reserve = 0 }), 0
+    for i = 0, 999 do if C.trigger(g, i / 1000, i == 0, true) == "shot" then n = n + 1 end end
+    assert(n == 10 or n == 9, "shots in a second: " .. n)
+  end },
+  { "combat: empty and reload", function()
+    local g = C.gun(W.get("pistol"), { mag = 0, reserve = 5 })
+    same(C.trigger(g, 0, true, true), "empty", "empty")
+    same(C.reload(g, 0), true, "starts")
+    same(C.reload(g, 0.1), false, "only once")
+    same(C.trigger(g, 0.5, true, true), nil, "no shot while reloading")
+    same(C.update(g, 1), false, "not done")
+    same(C.update(g, 1.3), true, "done")
+    same(g.ammo.mag, 5, "magazine"); same(g.ammo.reserve, 0, "reserve")
+    same(C.reload(g, 2), false, "nothing left")
+  end },
+  { "combat: bad ammo in a save is cleaned", function()
+    local w = W.get("pistol")
+    local a = C.clean_ammo(w, { mag = 99, reserve = -3 })
+    same(a.mag, 12, "mag"); same(a.reserve, 0, "reserve")
+    a = C.clean_ammo(w, { mag = "x", reserve = 0 / 0 })
+    same(a.mag, 12, "text"); same(a.reserve, 0, "nan")
+    same(C.clean_ammo(w, nil).mag, 12, "new weapon")
+    same(C.clean_ammo(W.get("wrench"), nil), nil, "wrench")
+  end },
+  { "combat: blast gets weaker with distance", function()
+    same(C.falloff(120, 0, 400), 120, "centre")
+    same(C.falloff(120, 100, 400), 120, "inner")
+    near(C.falloff(120, 250, 400), 60, "half way")
+    same(C.falloff(120, 400, 400), 0, "edge")
+  end },
+  { "combat: machine damage warns, breaks and fades", function()
+    local b = {}
+    local p, e = C.hurt(b, 1, 40, 0); same(p, 40, "points"); same(e, nil, "nothing yet")
+    p, e = C.hurt(b, 1, 15, 1); same(e, "warning", "warning")
+    p, e = C.hurt(b, 1, 10, 2); same(e, nil, "warns once")
+    near(C.points(b, 1, 2 + C.CALM_SECONDS + 2), 65 - 2 * C.FADE_PER_SECOND, "fades")
+    p, e = C.hurt(b, 1, 500, 3); same(p, C.BROKEN_AT, "capped"); same(e, "broken", "broken")
+    same(C.points(b, 2, 0), 0, "other machine")
+    p, e = C.hurt({}, 1, 120, 0); same(e, "broken", "one rocket")
+  end },
+  { "combat: a cooldown per person", function()
+    local b = {}
+    same(C.once_per(b, "a", 6, 0), true, "first"); same(C.once_per(b, "a", 6, 5), false, "soon")
+    same(C.once_per(b, "b", 6, 5), true, "other"); same(C.once_per(b, "a", 6, 6), true, "later")
+  end },
+  { "combat: directions and spread", function()
+    local f = C.forward(0, 90); near(f.X, 0, "x"); near(f.Y, 1, "y")
+    near(C.forward(90, 0).Z, 1, "up")
+    for i = 0, 50 do
+      local p, y = C.spread(10, 20, 2, function() return i / 50 end)
+      assert(math.sqrt((p - 10) ^ 2 + (y - 20) ^ 2) <= 2 + 1e-9, "outside the cone")
+    end
+  end },
+  { "combat: a ray meets a body", function()
+    local o, f = { X = 0, Y = 0, Z = 160 }, { X = 1, Y = 0, Z = 0 }
+    near(C.ray_body(o, f, { X = 500, Y = 10, Z = 90 }, 32, 90), 468, "hit")
+    same(C.ray_body(o, f, { X = 500, Y = 40, Z = 90 }, 32, 90), nil, "beside")
+    same(C.ray_body(o, f, { X = -500, Y = 0, Z = 90 }, 32, 90), nil, "behind")
+    same(C.ray_body(o, f, { X = 500, Y = 0, Z = 20 }, 32, 90), nil, "above")
+    same(C.ray_body(o, { X = 0, Y = 0, Z = -1 }, { X = 0, Y = 0, Z = 0 }, 32, 90), nil, "straight down")
+  end },
+}

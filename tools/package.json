@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "devDependencies": { "wasmoon": "^1.16.0" }
+}

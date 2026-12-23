@@ -1,0 +1,20 @@
+{
+  "id": "DCTWar",
+  "name": "DCT War",
+  "version": "0.1.0",
+  "author": "p0st21",
+  "description": "Weapons for your data center: buy a wrench, a pistol, a rifle, an EMP zapper and a rocket launcher in the armory with company money.",
+  "min_modkit": "0.8.9",
+  "multiplayer": "host_only",
+  "settings": [
+    { "key": "key_armory", "type": "key", "default": "F5", "label": { "en": "Key: armory" } },
+    { "key": "key_draw", "type": "key", "default": "H", "label": { "en": "Key: draw or put away the weapon" } },
+    { "key": "key_reload", "type": "key", "default": "R", "label": { "en": "Key: reload" } },
+    { "key": "key_next", "type": "key", "default": "X", "label": { "en": "Key: next weapon" } },
+    { "key": "damage_machines", "type": "bool", "default": true, "label": { "en": "Weapons damage machines" } },
+    { "key": "staff_react", "type": "bool", "default": true, "label": { "en": "Staff react to hits" } },
+    { "key": "damage_factor", "type": "number", "default": 1, "min": 0.1, "max": 5, "step": 0.1, "label": { "en": "Damage factor" } },
+    { "key": "free", "type": "bool", "default": false, "label": { "en": "Free weapons and ammo, at any level" } },
+    { "key": "volume", "type": "number", "default": 70, "min": 0, "max": 100, "step": 5, "unit": "%", "label": { "en": "Volume of the weapons" } }
+  ]
+}
