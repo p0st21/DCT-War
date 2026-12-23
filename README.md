@@ -4,12 +4,13 @@ Weapons for DataCenter Tycoon, built with [DCT ModKit](https://github.com/MajinB
 
 > **In development.** Drawing, firing and the reaction of staff were checked in the game (1.0.2b, ModKit 0.9.0) with version 0.1.0.
 > Machine damage was checked with 0.2.1: large transformers shot with weapons were repaired by service bots, and a broken cryo plant
-> was repaired by hand. Substations and micro reactors, and the look of the models, animations and weapon station, are still to be checked.
+> was repaired by hand. The weapon station works too. Substations and micro reactors, and the hands and aiming of 0.3.0, are still to be
+> checked.
 
 ## What it does
 
 Build a **weapon station** ($5,000), look at it and press **E** to buy and equip weapons and ammo with company money.
-What you own is stored with your save. The weapons have moving parts, and animations for drawing, firing and reloading.
+What you own is stored with your save. The weapons have moving parts, and animations for drawing, firing and reloading. The hands have the colour of your avatar.
 
 | Weapon | Price | Level | |
 |---|---|---|---|
@@ -40,6 +41,7 @@ Copy the `DCTWar` folder into `DCTMods` in the game folder, or run `deploy.ps1`.
 | E | Armory, at a weapon station |
 | H | Draw or put away the weapon |
 | Left mouse | Fire |
+| Right mouse (hold) | Aim down the sight: zooms in, shots spread less |
 | R | Reload |
 | X | Next weapon |
 

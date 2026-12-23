@@ -131,6 +131,49 @@ return {
     same(A.pose("rocket", { empty = true }).mag.hide, true, "no rocket")
     same(A.pose("rocket", { empty = true, reload = 0.9 }).mag.hide, false, "new rocket")
   end },
+  { "anims: the left hand holds on to the magazine", function()
+    for _, id in ipairs({ "pistol", "rifle", "zapper", "rocket" }) do
+      local a = A.list[id]
+      local p = A.pose(id, { reload = 0.48, empty = true })
+      local r, c = math.rad(p.mag.pitch), a.grab
+      near(p.left.x + a.at.left[1], c[1] * math.cos(r) - c[3] * math.sin(r) + p.mag.x, id .. " x")
+      near(p.left.z + a.at.left[3], c[1] * math.sin(r) + c[3] * math.cos(r) + p.mag.z, id .. " z")
+      same(p.left.hide, false, id .. " there")
+      same(A.pose(id, {}).left.hide, a.away ~= nil, id .. " at rest")
+    end
+  end },
+  { "anims: the end of an arm is never in the picture", function()
+    for id, a in pairs(A.list) do
+      local w = W.get(id)
+      for i = 0, 200 do
+        for _, s in ipairs({ { reload = a.reload and i / 200 or nil }, { fire = a.fire.time * i / 200 }, { draw = a.draw.time * i / 200 } }) do
+          local poses, x, y, z = A.pose(id, s), W.grip(w, 0)
+          local b = poses.body
+          for side in pairs(a.hands) do
+            local ax, ay, az, up, yaw, long = A.arm(id, side, poses[side], x + b.x, y + b.y, z + b.z, b.pitch, b.yaw, b.roll)
+            local p, q = math.rad(up), math.rad(yaw)
+            near(ax + math.cos(p) * math.cos(q) * long, -14, id .. " behind the eye")
+            near(az + math.sin(p) * long, -46, id .. " below the eye")
+            assert(long > 20 and long < 160, string.format("%s %s arm of %.0f cm", id, side, long))
+          end
+        end
+      end
+    end
+  end },
+  { "weapons: aiming puts the sight before the eye", function()
+    for _, id in ipairs(W.order) do
+      local w = W.get(id)
+      local x, y, z = W.grip(w, 0)
+      same(x == w.hold[1] and y == w.hold[2] and z == w.hold[3], true, id .. " hip")
+      if w.sight then
+        x, y, z = W.grip(w, 1)
+        near(y + w.sight[1], 0, id .. " side"); near(z + w.sight[2], 0, id .. " height"); near(x, w.aim, id .. " distance")
+        near(W.fov(w, 90, 0), 90, id .. " no zoom"); assert(W.fov(w, 90, 1) < 80 and W.fov(w, 90, 1) > 50, id .. " zoom")
+        near(W.spread(w, 1), w.spread * W.AIM_SPREAD, id .. " spread")
+      end
+      near(W.spread(w, 0), w.spread, id .. " spread from the hip")
+    end
+  end },
   { "anims: every reload sound comes once", function()
     local n = 0
     for i = 1, 200 do n = n + #A.events("rifle", (i - 1) / 200, i / 200) end

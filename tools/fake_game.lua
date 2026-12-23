@@ -29,11 +29,12 @@ for _, id in ipairs(W.order) do
   check("model: " .. id, function()
     local front, total = -1e9, 0
     for _, part in ipairs(require("anims").list[id].parts) do
-      local m = mesh.load_file("models/" .. id .. "_" .. part .. ".obj", { up = "z", scale = 1 })
-      total, front = total + m.triangles, math.max(front, part ~= "mag" and m.bounds.max.X or front)
+      local anims = require("anims")
+      local m = mesh.load_file(anims.file(id, part), { up = "z", scale = 1 })
+      total, front = total + m.triangles, math.max(front, part ~= "mag" and not anims.list[id].hands[part] and m.bounds.max.X or front)
       for _, s in ipairs(m.sections) do assert(m.colors[s.material], "no colour " .. s.material) end
     end
-    assert(total > 500 and total < 8000, "triangles: " .. total)
+    assert(total > 500 and total < 11000, "triangles: " .. total)
     local muzzle = W.get(id).muzzle
     if muzzle then assert(math.abs(front - muzzle[1]) <= 3, "muzzle at " .. front) end
   end)
@@ -54,7 +55,7 @@ end)
 local clock, events, keys, timers, tests, warnings, toasts = 0, {}, {}, {}, {}, {}, {}
 os.clock = function() return clock end
 local money, level, down, save, authority = 3000, 1, false, {}, true
-local shapes, addresses = 0, 0
+local shapes, addresses, fov, aiming = 0, 0, 0, false
 
 local Any = {}                                   -- an object that accepts every method
 Any.__index = function(t, k) return Any[k] or function() return nil end end
@@ -67,12 +68,13 @@ local function obj(t, class)
 end
 local cam = obj({ K2_GetComponentLocation = function() return { X = 0, Y = 0, Z = 160 } end })
 local pawn = obj({ Seating = {}, IsCarryingCable = function(p) return p.cable == true end, GetFirstPersonCamera = function() return cam end,
+  GetBeanColor = function() return { R = 0.8, G = 0.1, B = 0.1 } end,
   Slap = obj({ n = 0, MulticastSlap = function(s) s.n = s.n + 1 end }) }, "DCTCharacter")
 local builder = obj({ active = false, IsSessionActive = function(b) return b.active end })
 local player = obj({ Pawn = pawn, bShowMouseCursor = false, GetBuilder = function() return builder end,
-  IsInputKeyDown = function() return down end,
+  IsInputKeyDown = function(_, k) if k.KeyName == "RightMouseButton" then return aiming end; return down end, FOV = function(_, v) fov = v end,
   PlayerCameraManager = obj({ GetCameraLocation = function() return { X = 0, Y = 0, Z = 160 } end,
-    GetCameraRotation = function() return { Pitch = 0, Yaw = 0, Roll = 0 } end }) })
+    GetCameraRotation = function() return { Pitch = 0, Yaw = 0, Roll = 0 } end, GetFOVAngle = function() return fov > 0 and fov or 90 end }) })
 local bay = obj({ Part = 1 })
 local machine = obj({ Condition = 0, reps = 0, ServiceTier = 3, Repair = obj({ State = { Job = 0, Bits = 0, Flags = 1 }, OnRep_State = function() end }),
   GetComponentByClass = function() return bay end, CanBreak = function() return true end, GetCondition = function(m) return m.Condition end,
@@ -109,7 +111,7 @@ DCT = {
   find_all = function(c) return c == "DCTEmployee" and { worker } or { machine } end, placed_owner = function() return nil end,
   game_state = function() return { Staff = { Employees = setmetatable({ member }, { __index = { GetArrayNum = function() return 1 end } }) } } end,
   shape = function() shapes = shapes + 1; return obj({ StaticMeshComponent = obj({}) }) end, blocks_clear = function() end,
-  mesh = { load = function(f) return f end, apply = function() return { component = obj({}) } end, look_of = function(a) return prompts_made[a] and wall_look or nil end },
+  mesh = { load = function(f, o) return mesh.load_file(f, o) end, apply = function() return { component = obj({}) } end, look_of = function(a) return prompts_made[a] and wall_look or nil end },
   ui = { style = function() return {} end, text = function() return obj({}) end,
     menu = function(o) fake_menu = o; local m = { open_now = false }
       function m:is_open() return self.open_now end
@@ -202,6 +204,11 @@ check("game: staff lose mood once per cooldown", function()
   worker.x = 500; clock = clock + 100; use("pistol"); click(); click(); no_warnings()
   eq(member.Mood, 47, "mood"); eq(pawn.Slap.n, 1, "reaction"); eq(slap_settings.bShowFirstPersonArm, true, "setting restored")
   worker.x = 5000
+end)
+check("game: aiming zooms in and out", function()
+  use("rifle"); run(0.1); eq(fov, 0, "game's own"); aiming = true; run(0.4); assert(fov > 55 and fov < 70, "zoom " .. fov)
+  keys.R(); save.ammo.rifle.reserve = 90; aiming = true; run(0.4); keys.H(); eq(fov, 0, "put away"); aiming = false; keys.H(); run(0.1); eq(fov, 0, "back"); no_warnings()
+  use("wrench"); aiming = true; run(0.4); eq(fov, 0, "no sight, no zoom"); aiming = false; run(0.1)
 end)
 check("game: long bursts reuse their tracers", function()
   save.ammo.rifle.reserve = 450; use("rifle"); run(5, true); local n = shapes; save.ammo.rifle.reserve = 450; run(60, true)

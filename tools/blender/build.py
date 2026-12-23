@@ -12,7 +12,7 @@ PALETTE = {                                  # sRGB, close to the game's own mac
     "navy": "2B303D", "ink": "181B23", "slate": "4A5263", "steel": "8E99AB", "light": "C6D0E0", "white": "E9EEF6",
     "rubber": "23252B", "brass": "D9A441", "copper": "C4703A", "yellow": "FFB82E", "red": "F0504A", "orange": "FF7A33",
     "teal": "2BA39B", "cyan": "57E3FF", "purple": "8A5CF0", "olive": "66704F", "olivedark": "474F39", "blue": "4F7FC4",
-    "bluedark": "36588C", "board": "DDDCD3", "hole": "B4B3AB", "wood": "B98A5A",
+    "bluedark": "36588C", "board": "DDDCD3", "hole": "B4B3AB", "wood": "B98A5A", "hand": "E0382F",
 }
 
 def linear(h):
@@ -225,7 +225,7 @@ part("rifle", "body", [
     # reflex sight
     prof("ink", [(1.6, 9.0), (9.2, 9.0), (9.2, 9.9), (8.4, 10.3), (2.4, 10.3), (1.6, 9.9)], 2.8, bevel=.2),
     *both(lambda s: prof("ink", [(4.0, 10.0), (8.6, 10.0), (8.0, 14.2), (6.0, 14.2)], .34, y=s * 1.55, bevel=.1, segs=1)),
-    box("ink", (7.0, 0, 14.15), (2.4, 3.44, .4), .12), box("cyan", (7.6, 0, 12.1), (.14, 2.76, 3.7), .02), box("red", (7.48, 0, 12.1), (.08, .22, .22), .02),
+    box("ink", (7.0, 0, 14.15), (2.4, 3.44, .4), .12), box("red", (7.48, 0, 12.1), (.08, .3, .3), .03),   # open, to aim through; the dot floats
     pin("steel", 2.8, 9.7, .4, 3.0),
     # hand stop
     prof("rubber", [(24, 3.2), (30, 3.2), (28.6, 1.4), (27.2, -1.6), (25.4, -1.8), (24.6, .6)], 2.0, bevel=.3),
@@ -264,7 +264,8 @@ part("zapper", "body", [
     lathe("cyan", [(26.6, 0), (26.9, 1.0), (27.8, 1.15), (28.7, .8), (29.1, 0)], (0, 0, 4.6), sides=12),
     # screen at the back and a small sight
     box("ink", (-6.2, 0, 7.0), (1.0, 3.2, 2.2), .2, pitch=38), box("cyan", (-6.62, 0, 7.36), (.16, 2.5, 1.4), .04, pitch=38),
-    box("navy", (6.6, 0, 8.7), (4.0, 1.4, .8), .2), box("purple", (8.2, 0, 9.3), (.4, .4, .7), .08),
+    box("navy", (6.6, 0, 8.7), (4.0, 1.4, .8), .2), box("navy", (7, 0, 9.8), (.9, .7, 1.8), .1),
+    tube("purple", 6.5, 7.5, 1.95, 1.55, z=12.4, sides=20, c=.1), box("ink", (7, 0, 11.6), (.2, .16, 1.4), .02), box("cyan", (6.95, 0, 12.4), (.24, .24, .24), .03),
     pin("steel", 7.4, 1.3, .32, 4.15), pin("steel", -4.2, 2.2, .32, 4.4),
 ])
 part("zapper", "coil", [tube("copper", x, x + 1.7, r, 1.2, z=4.6, sides=18, c=.35) for x, r in ((13.6, 2.4), (17.0, 2.25), (20.4, 2.1))]
@@ -291,9 +292,12 @@ part("rocket", "body", [
     # shoulder rest and bands
     prof("rubber", [(-10, 1.2), (-23, 1.2), (-22, -1.4), (-18.6, -2.6), (-14, -2.4), (-11, -1.0)], 5.2, bevel=.6, segs=2),
     # sight on the left
-    box("navy", (6, -6.4, 8.4), (6, 2.0, 1.6), .3), prof("navy", [(1.2, 8.0), (13.6, 8.0), (14.4, 9.0), (14.4, 13.0), (13.4, 13.8), (2.0, 13.8), (1.2, 13.0)], 4.2, y=-8.6, bevel=.5),
-    tube("ink", 14, 16.4, 2.4, 1.9, y=-8.6, z=10.9, sides=18), rod("cyan", 13.8, 15.4, 1.9, y=-8.6, z=10.9, sides=18), tube("rubber", -1.0, 1.6, 2.1, 1.5, y=-8.6, z=10.9, sides=18),
-    rod("cyan", -.2, 1.2, 1.5, y=-8.6, z=10.9, sides=18), box("yellow", (7.6, -10.74, 10.9), (6, .12, 1.0), .04), pin("steel", 5, 14.1, .8, 1.2, y=-8.6),
+    box("navy", (6, -6.4, 8.4), (6, 2.0, 1.6), .3), prof("navy", [(1.2, 8.0), (13.6, 8.0), (14.4, 9.0), (14.4, 11.4), (13.4, 12.2), (2.0, 12.2), (1.2, 11.4)], 4.2, y=-8.6, bevel=.5),
+    box("yellow", (7.6, -10.74, 10.0), (6, .12, 1.0), .04), pin("steel", 3.4, 12.4, .8, 1.2, y=-8.6),
+    # an open frame with a cross to aim through
+    *both(lambda s: prof("ink", [(7.0, 12.0), (12.0, 12.0), (11.4, 19.2), (8.6, 19.2)], .5, y=-8.6 + s * 3.1, bevel=.12, segs=1)), box("ink", (10, -8.6, 19.2), (3.0, 6.7, .5), .15),
+    box("red", (10, -8.6, 16), (.12, 1.6, .14), .02), box("red", (10, -8.6, 16), (.12, .14, 1.6), .02),
+    *both(lambda s: box("ink", (10, -8.6 + s * 2.1, 16), (.12, 1.6, .1), .02)), box("ink", (10, -8.6, 13.7), (.12, .1, 3.0), .02),
     # plate, carrying handle
     box("light", (-6, 5.36, 6), (9, .3, 3.2), .1), box("red", (-9, 5.54, 6), (1.2, .14, 2.0), .03), *[box("slate", (-5, 5.54, 6.9 - .9 * k), (5 - k, .14, .35), .03) for k in range(3)],
     band("navy", [(-6, 11.2), (-5, 14.2), (-15, 14.2), (-16, 11.2)], 2.2, .9),
@@ -314,6 +318,50 @@ part("wrench", "body", [
     prof("steel", [(1.7, 26.6), (4.4, 26.6), (4.7, 28.2), (4.6, 31.2), (3.4, 32.0), (2.2, 31.2), (2.0, 28)], 1.6, bevel=.22),
     lathe("ink", [(-1.3, .8), (-1.1, 1.1), (1.1, 1.1), (1.3, .8)], (1.0, 0, 23.8), sides=12), *[tube("steel", .0 + .55 * k, .25 + .55 * k, 1.2, 1.0, z=23.8, sides=12, c=.04) for k in range(4)],
 ])
+
+# HANDS -------------------------------------------------------------------------------------------------------------------
+# Round and smooth like the game's people. Balls along lines, melted into one surface. The mod gives them the avatar's
+# colour. Origin: the middle of what they hold. The forearm is a part of its own: 40 cm along X, from the wrist on.
+def hand(name, lines, lean=0, mirror=False, faces=1500):
+    bm = bmesh.new()
+    for line in lines:                       # points (x, y, z, radius)
+        for a, b in zip(line, line[1:]):
+            n = max(1, math.ceil((Vector(b[:3]) - Vector(a[:3])).length / (min(a[3], b[3]) * .4)))
+            for i in range(n + 1):
+                x, y, z, r = (p + (q - p) * i / n for p, q in zip(a, b))
+                bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r * S, matrix=Matrix.Translation(Vector((x + lean * z, y if mirror else -y, z)) * S))
+    me = bpy.data.meshes.new("hand." + name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new("hand." + name, me); hands_col.objects.link(o)
+    m = o.modifiers.new("melt", "REMESH"); m.mode = "VOXEL"; m.voxel_size = .22 * S
+    m = o.modifiers.new("smooth", "SMOOTH"); m.factor = .5; m.iterations = 7
+    scene.view_layers[0].update()
+    count = len(o.evaluated_get(scene.view_layers[0].depsgraph).data.polygons) * 2
+    m = o.modifiers.new("less", "DECIMATE"); m.ratio = min(1, faces / count); m.use_collapse_triangulate = True
+    scene.view_layers[0].update()
+    done = bpy.data.meshes.new_from_object(o.evaluated_get(scene.view_layers[0].depsgraph))
+    o.modifiers.clear(); o.data = done; bpy.data.meshes.remove(me)
+    done.name = "hand." + name
+    done.materials.clear(); done.materials.append(material("hand"))
+    for p in done.polygons: p.use_smooth, p.material_index = True, 0
+    return o
+
+hands_col = bpy.data.collections.new("dctwar_hands"); scene.collection.children.link(hands_col)
+finger = lambda z, r=1.0: [(-2.6, 2.5, z, r), (0.8, 2.75, z, r), (3.4, 2.1, z, r), (4.0, 0, z, r), (3.1, -2.0, z, r), (1.2, -2.5, z, r * .95)]
+palm = [[(-3.9, 1.0, 1.3, 1.7), (-3.9, 1.2, -4.2, 1.7)], [(-2.6, 2.2, 1.0, 1.3), (-2.6, 2.3, -4.4, 1.3)]]
+arm = [(-4.2, 1.2, -1.6, 2.1), (-5.6, 1.5, -2.6, 2.1)]            # the wrist
+thumb = [(-3.8, .2, 1.4, 1.2), (-2.6, -2.2, 2.0, 1.15), (0.8, -2.7, 2.2, 1.0)]
+HANDS = {
+    "gun": hand("gun", palm + [arm, thumb, finger(-.6), finger(-2.5), finger(-4.3, .9), [(-2.6, 2.5, 1.4, 1.0), (1.8, 2.5, 1.8, .95), (4.6, 1.7, 1.6, .9), (5.6, .5, 1.4, .8)]], lean=.3),
+    "fist": hand("fist", palm + [arm, thumb, finger(1.3), finger(-.6), finger(-2.5), finger(-4.3, .9)]),
+    "fist_left": hand("fist_left", palm + [arm, thumb, finger(1.3), finger(-.6), finger(-2.5), finger(-4.3, .9)], mirror=True),
+    "cup": hand("cup", [[(-2.6, -.4, -4.3, 1.6), (3.0, -.4, -4.3, 1.5)], [(-2.6, -1.4, -3.9, 1.4), (2.4, -1.4, -3.9, 1.3)],
+        *[[(x, -.4, -4.2, 1.0), (x, 2.4, -3.8, 1.0), (x, 3.7, -1.8, .95), (x, 3.7, .9, .9)] for x in (-2.7, -.8, 1.1, 3.0)],
+        [(-2.4, -1.8, -3.9, 1.2), (-.6, -3.7, -2.0, 1.1), (1.2, -3.7, .8, 1.0)],
+        [(-2.8, -.8, -4.6, 2.0), (-4.6, -1.5, -5.4, 2.0)]]),
+    "arm": hand("arm", [[(0, 0, 0, 2.1), (6, 0, 0, 2.2), (40, 0, 0, 3.4)]], faces=700),
+}
+# The same places as in DCTWar/anims.lua (hands, at): only for viewing here, animate.py moves them
+WORN = {"pistol": ("gun", "fist_left"), "rifle": ("gun", "cup"), "zapper": ("gun", "cup"), "rocket": ("gun", "fist_left"), "wrench": ("fist",)}
 
 # STATION -------------------------------------------------------------------------------------------------------------------
 # Fits the game's storage shelf: 60 deep (X), 120 wide (Y), 220 high. The front looks to +X.
@@ -390,6 +438,7 @@ report = {}
 for group, g in made.items():
     if group == "station": continue
     for name, o in g["parts"].items(): report[f"{group}_{name}"] = write_obj(f"{group}_{name}", [(name, [o])])
+for name, o in HANDS.items(): report["hand_" + name] = write_obj("hand_" + name, [(name, [o])])
 st = made["station"]["parts"]
 report["station"] = write_obj("station", [("station", [st["station"], st["sign"], *pegs])] + [(k, v) for k, v in wall_objects.items()])
 
@@ -397,4 +446,11 @@ report["station"] = write_obj("station", [("station", [st["station"], st["sign"]
 for i, group in enumerate(("pistol", "rifle", "zapper", "rocket", "wrench")):
     made[group]["root"].location = (0, i * .4, 1)
 made["station"]["root"].location = (-2, .8, 0)
+hands_col.hide_render = hands_col.hide_viewport = True
+for group, names in WORN.items():
+    for side, name in zip(("right", "left"), names):
+        o = bpy.data.objects.new(f"{group}.{side}", HANDS[name].data)
+        made[group]["col"].objects.link(o); o.parent = made[group]["root"]
+        o = bpy.data.objects.new(f"{group}.{side}_arm", HANDS["arm"].data)
+        made[group]["col"].objects.link(o); o.parent = made[group]["root"]
 result = report

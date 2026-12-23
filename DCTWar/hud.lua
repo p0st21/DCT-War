@@ -52,10 +52,11 @@ return function(DCT)
     if last[key] ~= value and DCT.valid(box) then box:SetText(FText(value)); last[key] = value end
   end
 
-  function H.update(name, line, now)
+  function H.update(name, line, now, hip)
     if not last.on then return end
     text("title", title, name)
     text("ammo", ammo, line)
+    if last.hip ~= hip and DCT.valid(cross) then cross:SetVisibility(hip and SHOWN or HIDDEN); last.hip = hip end    -- the sight takes over
     if hit_till and now >= hit_till then hit_till = nil; if DCT.valid(mark) then mark:SetVisibility(HIDDEN) end end
   end
 

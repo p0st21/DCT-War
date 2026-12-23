@@ -26,9 +26,12 @@ for id, w in data.items():
             body = matrix(*f["body"][:6])
             for part, o in objs.items():
                 v = f[part]
-                o.matrix_basis = body if part == "body" else body @ matrix(*v[:6])
+                if part.endswith("_arm"):    # hangs on the eye, not on the weapon; v[7]: how much longer
+                    o.matrix_basis = matrix(*v[:6]) @ Matrix.Diagonal((v[7], 1, 1, 1))
+                else:
+                    o.matrix_basis = body if part == "body" else body @ matrix(*v[:6])
                 o.hide_render = o.hide_viewport = v[6] == 1
-                for path in ("location", "rotation_quaternion", "hide_render", "hide_viewport"): o.keyframe_insert(path, frame=frame)
+                for path in ("location", "rotation_quaternion", "scale", "hide_render", "hide_viewport"): o.keyframe_insert(path, frame=frame)
             frame += 1
         frame += 10
     end = max(end, frame)

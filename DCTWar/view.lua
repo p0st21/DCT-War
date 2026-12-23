@@ -2,6 +2,7 @@
 -- never saved. Tracers come from a fixed pool, so long bursts do not create more and more objects.
 local C = require("combat")
 local A = require("anims")
+local W = require("weapons")
 
 local FX = {
   sparks = "/Game/DCT/VFX/NS_DCT_Sparks.NS_DCT_Sparks",
@@ -35,7 +36,7 @@ return function(DCT, cfg)
   local flash, flash_on, flash_till
   local casings, next_casing = {}, 1
   local tracers = { bullet = { next = 1 }, emp = { next = 1 } }      -- one pool per colour
-  local rocket_shape
+  local rocket_shape, base_fov
 
   local function warn_once(what, err)
     if told[what] then return end
@@ -55,7 +56,7 @@ return function(DCT, cfg)
 
   -- A new world: the old actors are gone. Assets are asked for again too.
   function V.reset()
-    sets, held, kick, shot_at, drawn_at, rocket_shape, assets = {}, nil, 0, nil, nil, nil, {}
+    sets, held, kick, shot_at, drawn_at, rocket_shape, assets, models, base_fov = {}, nil, 0, nil, nil, nil, {}, {}, nil
     flash, flash_on, flash_till, casings, next_casing = nil, nil, nil, {}, 1
     tracers = { bullet = { next = 1 }, emp = { next = 1 } }
   end
@@ -103,18 +104,61 @@ return function(DCT, cfg)
     a:K2_AttachToComponent(to, FName("None"), 2, 2, 1, false)      -- snaps to it, keeps its own size
   end
 
+  -- The hands have the avatar's colour and are smooth, not flat like the machines.
+  local function make_hand(m)
+    local c = DCT.player().Pawn:GetBeanColor()
+    m.colors.hand = { c.R, c.G, c.B }
+    for _, s in ipairs(m.sections) do
+      local sum, at = {}, {}
+      for i, v in ipairs(s.vertices) do
+        s.colors[i] = { R = c.R, G = c.G, B = c.B, A = 1 }
+        local key = string.format("%.2f %.2f %.2f", v.X, v.Y, v.Z)
+        local n, t = s.normals[i], sum[key] or { X = 0, Y = 0, Z = 0 }
+        t.X, t.Y, t.Z = t.X + n.X, t.Y + n.Y, t.Z + n.Z
+        sum[key], at[i] = t, t
+      end
+      for _, t in pairs(sum) do
+        local l = math.sqrt(t.X * t.X + t.Y * t.Y + t.Z * t.Z)
+        if l > 0 then t.X, t.Y, t.Z = t.X / l, t.Y / l, t.Z / l end
+      end
+      s.normals = at
+    end
+  end
+
+  local function put(a, x, y, z, pitch, yaw, roll)
+    a:K2_SetActorRelativeLocation({ X = x, Y = y, Z = z }, false, {}, true)
+    a:K2_SetActorRelativeRotation({ Pitch = pitch, Yaw = yaw, Roll = roll }, false, {}, true)
+  end
+
+  -- A part where it rests, moved by a pose.
+  local REST, STILL = { 0, 0, 0 }, { x = 0, y = 0, z = 0, pitch = 0, yaw = 0, roll = 0 }
+  local function place(a, at, p)
+    put(a, at[1] + p.x, at[2] + p.y, at[3] + p.z, (at[4] or 0) + p.pitch, (at[5] or 0) + p.yaw, (at[6] or 0) + p.roll)
+  end
+  local function rest(id, name) return A.list[id].at[name] or REST end
+
   local function build(w)
-    local set = { id = w.id, parts = {}, hidden = {}, poses = {} }
+    local set = { id = w.id, parts = {}, arms = {}, hidden = {}, poses = {} }
     local cam = DCT.player().Pawn:GetFirstPersonCamera()
     local p = cam:K2_GetComponentLocation()
-    for _, name in ipairs(A.list[w.id].parts) do
-      local file = "models/" .. w.id .. "_" .. name .. ".obj"
-      models[file] = models[file] or DCT.mesh.load(file, { up = "z", scale = 1 })
+    local function actor(file, hand)
+      if not models[file] then
+        local m = DCT.mesh.load(file, { up = "z", scale = 1 })
+        if hand then make_hand(m) end
+        models[file] = m
+      end
       local a = DCT.shape("Cube", { p.X, p.Y, p.Z }, { 100, 100, 100 }, { solid = false, shadow = false, group = "held" })
       local look = DCT.mesh.apply(a, models[file])
       pcall(function() look.component:SetCastShadow(false) end)
+      return a
+    end
+    for _, name in ipairs(A.list[w.id].parts) do
+      local hand = A.list[w.id].hands[name]
+      local a = actor(A.file(w.id, name), hand)
       attach(a, name == "body" and cam or set.parts.body.StaticMeshComponent)
+      if name ~= "body" then place(a, rest(w.id, name), STILL) end
       set.parts[name] = a
+      if hand then set.arms[name] = actor(A.arm_file, true); attach(set.arms[name], cam) end
     end
     return set
   end
@@ -122,8 +166,10 @@ return function(DCT, cfg)
   function V.built(id) return sets[id] ~= nil and DCT.valid(sets[id].parts.body) end
 
   function V.holster()
+    V.zoom(nil, 0)
     if held then
       for _, a in pairs(held.parts) do hide(a, true) end
+      for _, a in pairs(held.arms) do hide(a, true) end
       hide(flash, true)
     end
     held, kick, shot_at, drawn_at = nil, 0, nil, nil
@@ -136,18 +182,14 @@ return function(DCT, cfg)
     held, drawn_at = sets[w.id], now
     held.hidden = {}
     for name, a in pairs(held.parts) do hide(a, false); held.hidden[name] = false; held.still = nil end
+    for _, a in pairs(held.arms) do hide(a, false) end
   end
 
   function V.kick(w, now) kick, shot_at = math.min(kick + w.kick, 10), now end
 
-  local function put(a, x, y, z, pitch, yaw, roll)
-    a:K2_SetActorRelativeLocation({ X = x, Y = y, Z = z }, false, {}, true)
-    a:K2_SetActorRelativeRotation({ Pitch = pitch, Yaw = yaw, Roll = roll }, false, {}, true)
-  end
-
-  -- Poses the weapon. `reload`: 0..1 or nil, `empty`: nothing in the magazine.
+  -- Poses the weapon. `aim`: 0 from the hip .. 1 through the sight, `reload`: 0..1 or nil, `empty`: nothing in the magazine.
   local state = {}
-  function V.update(w, now, dt, reload, empty)
+  function V.update(w, now, dt, reload, empty, aim)
     if not held then return end
     kick = kick * math.max(0, 1 - 12 * dt)
     if kick < 0.02 then kick = 0 end
@@ -157,36 +199,58 @@ return function(DCT, cfg)
     -- Nothing moves: leave the engine alone. One more pass after a movement puts everything exactly in place.
     local moving = kick > 0 or reload or (state.fire and state.fire < A.list[w.id].fire_time)
       or (state.draw and state.draw < A.list[w.id].draw.time)
-    local key = empty and "empty" or "full"
+    local key = (empty and "empty" or "full") .. aim
     if not moving and held.still == key then return end
     held.still = not moving and key or nil
     A.pose(w.id, state, held.poses)
+    -- the weapon before the eye; steadier while aiming
+    local x, y, z = W.grip(w, aim)
+    local b, k = held.poses.body, kick * (1 - 0.6 * aim)
+    x, y, z = x + b.x - k * 1.5, y + b.y, z + b.z
+    local pitch = b.pitch + k * 1.6
     for name, p in pairs(held.poses) do
       local a = held.parts[name]
       if DCT.valid(a) then
         if name == "body" then
-          local h = w.hold
-          put(a, h[1] + p.x - kick * 1.5, h[2] + p.y, h[3] + p.z, p.pitch + kick * 1.6, p.yaw, p.roll)
+          put(a, x, y, z, pitch, p.yaw, p.roll)
         elseif not p.hide then
-          put(a, p.x, p.y, p.z, p.pitch, p.yaw, p.roll)
+          if A.moves(w.id, name) then place(a, rest(w.id, name), p) end
         end
-        if held.hidden[name] ~= p.hide then held.hidden[name] = p.hide; hide(a, p.hide) end
+        local arm = held.arms[name]
+        if held.hidden[name] ~= p.hide then held.hidden[name] = p.hide; hide(a, p.hide); hide(arm, p.hide) end
+        if not p.hide and DCT.valid(arm) then
+          local ax, ay, az, up, side, long = A.arm(w.id, name, p, x, y, z, pitch, b.yaw, b.roll)
+          put(arm, ax, ay, az, up, side, 0)
+          arm:SetActorScale3D({ X = long / A.ARM, Y = 1, Z = 1 })
+        end
       end
     end
   end
 
   -- A point of the weapon in the world: `x` ahead of the grip, `z` above it.
-  function V.point(w, from, pitch, yaw, x, z)
+  function V.point(w, from, pitch, yaw, x, z, aim)
     local f, u, r = C.forward(pitch, yaw), C.forward(pitch + 90, yaw), C.forward(0, yaw + 90)
-    local h = w.hold
-    x, z = h[1] + x, h[3] + z
-    return { X = from.X + f.X * x + r.X * h[2] + u.X * z, Y = from.Y + f.Y * x + r.Y * h[2] + u.Y * z,
-             Z = from.Z + f.Z * x + r.Z * h[2] + u.Z * z }
+    local gx, gy, gz = W.grip(w, aim or 0)
+    x, z = gx + x, gz + z
+    return { X = from.X + f.X * x + r.X * gy + u.X * z, Y = from.Y + f.Y * x + r.Y * gy + u.Y * z,
+             Z = from.Z + f.Z * x + r.Z * gy + u.Z * z }
   end
 
-  function V.muzzle(w, from, pitch, yaw)
+  function V.muzzle(w, from, pitch, yaw, aim)
     local m = w.muzzle or { 0, 5 }
-    return V.point(w, from, pitch, yaw, m[1], m[2])
+    return V.point(w, from, pitch, yaw, m[1], m[2], aim)
+  end
+
+  -- The zoom while aiming. It locks the angle in the player's camera manager; 0 gives it back to the game.
+  function V.zoom(w, aim)
+    if aim <= 0 and not base_fov then return end
+    local ok, err = pcall(function()
+      local pc = DCT.player()
+      if aim <= 0 then base_fov = nil; pc:FOV(0); return end
+      base_fov = base_fov or pc.PlayerCameraManager:GetFOVAngle()
+      pc:FOV(W.fov(w, base_fov, aim))
+    end)
+    if not ok then warn_once("zoom", err) end
   end
 
   -- Muzzle flash: a glowing cone on the weapon for a moment.
@@ -207,7 +271,7 @@ return function(DCT, cfg)
   end
 
   -- Casings: thrown to the right, fall and disappear.
-  function V.casing(w, from, pitch, yaw, now)
+  function V.casing(w, from, pitch, yaw, now, aim)
     if not w.casing then return end
     local c = casings[next_casing]
     if not c or not DCT.valid(c.a) then
@@ -217,7 +281,7 @@ return function(DCT, cfg)
     next_casing = next_casing % CASINGS + 1
     local r, f = C.forward(0, yaw + 90), C.forward(pitch, yaw)
     local out, back = 130 + 70 * math.random(), 20 + 40 * math.random()
-    c.at = V.point(w, from, pitch, yaw, w.casing[1], w.casing[2])
+    c.at = V.point(w, from, pitch, yaw, w.casing[1], w.casing[2], aim)
     c.v = { X = r.X * out - f.X * back, Y = r.Y * out - f.Y * back, Z = 130 + 60 * math.random() }
     c.till, c.spin, c.yaw = now + CASING_SECONDS, 0, yaw
     hide(c.a, false)

@@ -4,7 +4,7 @@ local C = require("combat")
 local A = require("anims")
 
 local cfg = DCT.config({
-  armory_key = false, key_armory = "F5", key_draw = "H", key_reload = "R", key_next = "X",
+  armory_key = false, key_armory = "F5", key_draw = "H", key_reload = "R", key_next = "X", key_aim = "RightMouseButton",
   damage_machines = true, staff_react = true, damage_factor = 1, free = false, volume = 70,
 })
 
@@ -20,6 +20,7 @@ local V = require("view")(DCT, cfg)
 local H = require("hud")(DCT)
 
 local FIRE = "LeftMouseButton"
+local AIM_SECONDS = 0.16
 local TICK_MS = 16
 
 local S = {}          -- drawn, id, gun, was_down, wait_release, rocket, last
@@ -71,7 +72,7 @@ end
 
 local function holster()
   if S.gun then S.gun.reload_until = nil end
-  S.drawn, S.gun = false, nil
+  S.drawn, S.gun, S.aim = false, nil, 0
   V.holster()
   H.show(false)
 end
@@ -126,19 +127,19 @@ local function shoot(w, t)
   local from, pitch, yaw = { X = l.X, Y = l.Y, Z = l.Z }, r.Pitch, r.Yaw
   V.kick(w, t)
   if w.kind == "rocket" then
-    local at = V.muzzle(w, from, pitch, yaw)
+    local at = V.muzzle(w, from, pitch, yaw, S.aim)
     V.sound("shot", at)
     S.rocket = { at = from, dir = C.forward(pitch, yaw), left = w.range, w = w }
     return
   end
-  local p, y = C.spread(pitch, yaw, w.spread, math.random)
+  local p, y = C.spread(pitch, yaw, W.spread(w, S.aim), math.random)
   local hit = T.look(from, C.forward(p, y), w.range)
   if w.kind == "melee" then
     V.sound("swing", from)
   else
-    local muzzle = V.muzzle(w, from, pitch, yaw)
+    local muzzle = V.muzzle(w, from, pitch, yaw, S.aim)
     V.sound(w.kind == "emp" and "zap" or "shot", muzzle)
-    if w.kind == "bullet" then V.flash(w, t); V.casing(w, from, pitch, yaw, t) end
+    if w.kind == "bullet" then V.flash(w, t); V.casing(w, from, pitch, yaw, t, S.aim) end
     V.tracer(muzzle, hit.at, w.kind == "emp", t)
   end
   impact(w, hit, t)
@@ -181,7 +182,7 @@ local function tick()
 
   if not player_free() then
     S.wait_release = true                 -- the click that closes a menu must not fire
-    if S.shown then S.shown = false; V.holster(); H.show(false) end
+    if S.shown then S.shown, S.aim = false, 0; V.holster(); H.show(false) end
     return
   end
   local g = S.gun or gun(S.id)
@@ -197,6 +198,12 @@ local function tick()
   end
   S.reload_at = progress
   if C.update(g, t) then S.reload_at = nil end
+  -- aiming: not while reloading, and only with a sight
+  local to = w.sight and not progress and is_down(cfg.key_aim) and 1 or 0
+  local aim, step = S.aim or 0, dt / AIM_SECONDS
+  S.aim = to > aim and math.min(1, aim + step) or math.max(to, aim - step)
+  V.zoom(w, S.aim)
+
   local down = is_down(FIRE)
   if not down then S.wait_release = false end
   local what = nil
@@ -208,8 +215,8 @@ local function tick()
     V.sound("empty", DCT.player().PlayerCameraManager:GetCameraLocation())
   end
   if w.mag and g.ammo.mag == 0 then C.reload(g, t) end
-  V.update(w, t, dt, C.reload_progress(g, t), w.mag ~= nil and g.ammo.mag == 0)
-  H.update(w.name, ammo_line(g, t), t)
+  V.update(w, t, dt, C.reload_progress(g, t), w.mag ~= nil and g.ammo.mag == 0, S.aim)
+  H.update(w.name, ammo_line(g, t), t, S.aim < 0.5)
 end
 
 -- An error in here would come back 60 times a second: put the weapon away instead and say it once.
