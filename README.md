@@ -3,7 +3,8 @@
 Weapons for DataCenter Tycoon, built with [DCT ModKit](https://github.com/MajinBarx/DCTModKit).
 
 > **In development.** Drawing, firing and the reaction of staff were checked in the game (1.0.2b, ModKit 0.9.0) with version 0.1.0.
-> The models, animations and weapon station of 0.2.0 are not checked in the game yet. Damage to machines is switched off in the code.
+> Breaking and stunning a machine were checked on a large transformer, which a service bot then repaired. Still to be checked in the
+> game: the new models, animations and the weapon station, and hitting machines with real shots.
 
 ## What it does
 
@@ -15,8 +16,12 @@ What you own is stored with your save. The weapons have moving parts, and animat
 | Service wrench | $500 | 1 | Short reach, no ammo |
 | Pistol | $2,500 | 1 | One shot per click, 12 rounds |
 | Rifle | $25,000 | 4 | Automatic, 30 rounds |
-| EMP zapper | $60,000 | 6 | Planned: knocks a machine out for 10 seconds |
+| EMP zapper | $60,000 | 6 | Knocks a machine out for 10 seconds, no lasting damage |
 | Rocket launcher | $250,000 | 8 | 4 m blast, one round at a time |
+
+Machines break after enough damage and are repaired the normal way, by you or a service bot. This works on large transformers,
+substations, micro reactors and cryo plants. Smaller generators and cooling units take no damage yet. Damage fades when you stop
+shooting. A broken machine stops working, so think before you shoot at your power supply: "damage to machines" can be switched off.
 
 ## Requirements
 

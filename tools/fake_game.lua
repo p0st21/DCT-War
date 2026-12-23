@@ -73,7 +73,9 @@ local player = obj({ Pawn = pawn, bShowMouseCursor = false, GetBuilder = functio
   IsInputKeyDown = function() return down end,
   PlayerCameraManager = obj({ GetCameraLocation = function() return { X = 0, Y = 0, Z = 160 } end,
     GetCameraRotation = function() return { Pitch = 0, Yaw = 0, Roll = 0 } end }) })
-local machine = obj({ Condition = 0, reps = 0, CanBreak = function() return true end, GetCondition = function(m) return m.Condition end,
+local bay = obj({ Part = 1 })
+local machine = obj({ Condition = 0, reps = 0, ServiceTier = 3, Repair = obj({ State = { Job = 0, Bits = 0, Flags = 1 }, OnRep_State = function() end }),
+  GetComponentByClass = function() return bay end, CanBreak = function() return true end, GetCondition = function(m) return m.Condition end,
   OnRep_Condition = function(m) m.reps = m.reps + 1 end, K2_GetActorLocation = function() return { X = 1000, Y = 0, Z = 0 } end }, "DCTUtilityActor")
 local worker = obj({ x = 5000, K2_GetActorLocation = function(w) return { X = w.x, Y = 0, Z = 90 } end }, "DCTEmployee")
 local member = { Pawn = worker, Mood = 50, MoodTarget = 50 }
@@ -155,8 +157,8 @@ check("game: nothing fires while building, seated or with a cable", function()
   pawn.Seating.Seat = obj({}); click(); pawn.Seating.Seat = nil; run(0.1)
   eq(save.ammo.pistol.mag, 11, "rounds")
 end)
-check("game: machines are left alone while that is unverified", function()
-  for _ = 1, 9 do click() end
+check("game: a machine without a known repair job takes no damage", function()
+  machine.ServiceTier = 1; for _ = 1, 9 do click() end; machine.ServiceTier = 3
   eq(machine.Condition, 0, "condition"); eq(machine.reps, 0, "calls"); eq(member.Mood, 50, "mood")
 end)
 check("game: reload", function() keys.R(); run(1.6); eq(save.ammo.pistol.mag, 12, "magazine"); eq(save.ammo.pistol.reserve, 38, "reserve"); no_warnings() end)
@@ -177,16 +179,20 @@ local function use(id) for _ = 1, 6 do if save.last == id then break end; keys.X
 check("game: every weapon can be bought and drawn", function() for _, id in ipairs(W.order) do use(id) end; no_warnings() end)
 check("game: the rifle warns, then breaks a machine", function()
   clock = clock + 100; use("rifle"); machine.Condition = 0
-  run(0.75, true); eq(machine.Condition, 1, "warning"); run(0.6, true); eq(machine.Condition, 2, "broken")
+  run(0.75, true); eq(machine.Condition, 0, "half way"); run(0.6, true); eq(machine.Condition, 2, "broken")
+  eq(machine.Repair.State.Job, 6, "repair job"); eq(machine.Repair.State.Flags, 1, "hatch")
   local reps = machine.reps; run(0.5, true); eq(machine.reps, reps, "left alone once broken"); run(0.1)
+end)
+check("game: a restart that never ends is ended", function()
+  machine.Condition = 3; run(4); eq(machine.Condition, 3, "still starting"); run(5); eq(machine.Condition, 0, "running")
 end)
 check("game: a repaired machine starts fresh", function()
   machine.Condition = 0; use("wrench"); player.PlayerCameraManager.GetCameraLocation = function() return { X = 750, Y = 0, Z = 160 } end
-  click(); eq(machine.Condition, 0, "one swing"); run(0.1); click(); eq(machine.Condition, 1, "two swings")
+  click(); eq(machine.Condition, 0, "one swing"); run(0.1); click(); eq(machine.Condition, 0, "two swings")
   player.PlayerCameraManager.GetCameraLocation = function() return { X = 0, Y = 0, Z = 160 } end
 end)
 check("game: the zapper stuns and lets go", function()
-  machine.Condition = 0; use("zapper"); click(); eq(machine.Condition, 3, "stunned"); run(10.1); eq(machine.Condition, 0, "back")
+  machine.Condition = 0; use("zapper"); click(); eq(machine.Condition, 2, "stunned"); eq(machine.Repair.State.Job, 6, "job"); run(10.1); eq(machine.Condition, 0, "back"); eq(machine.Repair.State.Job, 0, "no job")
 end)
 check("game: a rocket flies, then breaks the machine", function()
   clock = clock + 100; use("rocket"); run(0.03, true); eq(machine.Condition, 0, "still flying"); run(0.6); eq(machine.Condition, 2, "broken")

@@ -109,7 +109,7 @@ local function impact(w, hit, t)
       T.stun_machine(hit.actor, w.stun, t)
     else
       local _, event = T.hurt_machine(hit.actor, w.damage, t)
-      if event == "broken" then V.effect("puff", hit.at, 2) end
+      if event then V.effect("puff", hit.at, event == "broken" and 2 or 1) end
     end
   elseif hit.kind == "staff" then
     H.hit(t)

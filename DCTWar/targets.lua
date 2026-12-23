@@ -5,18 +5,19 @@ local C = require("combat")
 return function(DCT, cfg)
   local T = {}
 
-  -- Switches for effects on the save. They stay off until the way was checked in the running game (see CLAUDE.md):
-  -- without that, a machine could end up broken with no way to repair it.
-  T.verified = { machines = false, staff = true }
+  -- Switches for effects on the save. Off until the way was checked in the running game: a machine must never end up
+  -- broken with no way to repair it.
+  T.verified = { machines = true, staff = true }
 
   local VISIBILITY, NO_COLOR = 0, { R = 0, G = 0, B = 0, A = 0 }
-  local OK, WARNING, BROKEN, STARTING = 0, 1, 2, 3
+  local OK, BROKEN, STARTING = 0, 2, 3
+  local RESTART = 6           -- seconds; the game's own restart takes 4
   local STAFF_COOLDOWN, MOOD_DROP = 6, 3
 
-  local book, staff_book, stunned = {}, {}, {}
+  local book, staff_book, stunned, broken, checked = {}, {}, {}, {}, 0
   local staff, staff_at = {}, -1
 
-  function T.reset() book, staff_book, stunned, staff, staff_at = {}, {}, {}, {}, -1 end
+  function T.reset() book, staff_book, stunned, broken, checked, staff, staff_at = {}, {}, {}, {}, 0, {}, -1 end
 
   -- Looked up at most twice a second: a rocket asks on every tick.
   local function employees()
@@ -82,43 +83,80 @@ return function(DCT, cfg)
     return { kind = "other", actor = a, at = h.at }
   end
 
-  local function set_condition(m, value)
-    m.Condition = value
-    m:OnRep_Condition()
+  -- The repair job the game itself gives a broken machine of this service tier (read from the game's code, tried on a
+  -- large transformer and a cryo plant). Without a job nobody could repair it. Lower tiers need more than a job, and the
+  -- game has no warning state for these, so all other machines take no damage.
+  local BAY, STATION = 1, 15                                    -- first service part: electrical or cooling
+  local JOBS = { [BAY] = { [3] = 6, [4] = 6 }, [STATION] = { [4] = 7 } }   -- GeneratorBreaker, CoolantReset
+  local function job_for(m)
+    local part = m:GetComponentByClass(DCT.object("/Script/AITycoon.DCTServicePartComponent"))
+    local jobs = DCT.valid(part) and JOBS[part.Part]
+    return jobs and DCT.valid(m.Repair) and jobs[m.ServiceTier] or nil
   end
 
-  -- Damage to a machine. Returns the points and what happened ("warning", "broken" or nil).
+  local function set_state(m, condition, job)
+    local s = m.Repair.State
+    s.Job, s.Bits, s.Flags = job, 0, s.Flags & 1                -- flag 1: the hatch is open
+    m.Condition = condition
+    m:OnRep_Condition()
+    m.Repair:OnRep_State()
+  end
+
+  local function can_damage(m)
+    return cfg.damage_machines and T.verified.machines and DCT.has_authority() and job_for(m)
+  end
+
+  -- Damage to a machine. Returns the points and what happened ("warning": half way, "broken" or nil).
   function T.hurt_machine(m, amount, now)
-    if not cfg.damage_machines or amount <= 0 then return 0 end
+    if amount <= 0 or not can_damage(m) then return 0 end
     local key = m:GetAddress()
     local state = m:GetCondition()
-    if state == BROKEN or state == STARTING then return C.BROKEN_AT end
-    if state == OK and C.points(book, key, now) >= C.BROKEN_AT then book[key] = nil end   -- repaired since then
+    if stunned[key] then                                        -- a stunned machine can still be broken for good
+      if C.points(book, key, now) >= C.BROKEN_AT then return C.BROKEN_AT end
+    elseif state == BROKEN or state == STARTING then
+      return C.BROKEN_AT
+    elseif broken[key] then                                     -- repaired since then
+      book[key], broken[key] = nil, nil
+    end
     local points, event = C.hurt(book, key, amount * cfg.damage_factor, now)
-    if event and T.verified.machines and DCT.has_authority() then
-      set_condition(m, event == "broken" and BROKEN or WARNING)
+    if event == "broken" then
+      if stunned[key] then stunned[key] = nil else set_state(m, BROKEN, job_for(m)) end
+      broken[key] = { m = m }
     end
     return points, event
   end
 
-  -- The zapper: out for some seconds, then as before. A machine with a fault keeps it.
+  -- The zapper: broken for some seconds, then as before. It has its repair job all the time, so a save made in between
+  -- has a machine that can be repaired. A machine with a fault keeps it.
   function T.stun_machine(m, seconds, now)
-    if not (cfg.damage_machines and T.verified.machines and DCT.has_authority()) then return false end
+    if not can_damage(m) then return false end
     local key = m:GetAddress()
     if stunned[key] then stunned[key].till = now + seconds; return true end
     if m:GetCondition() ~= OK then return false end
-    set_condition(m, STARTING)
+    set_state(m, BROKEN, job_for(m))
     stunned[key] = { m = m, till = now + seconds }
     return true
   end
 
-  -- Called on every tick: ends stuns.
+  -- Called on every tick: ends stuns and restarts.
   function T.update(now)
     for key, s in pairs(stunned) do
       if now >= s.till then
         stunned[key] = nil
-        if DCT.valid(s.m) and s.m:GetCondition() == STARTING then set_condition(s.m, OK) end
+        local state = DCT.valid(s.m) and s.m:GetCondition()
+        if state == BROKEN then set_state(s.m, OK, 0)
+        elseif state == STARTING then broken[key] = { m = s.m } end     -- someone repaired it meanwhile
       end
+    end
+    -- The game never ends the restart of a repaired machine without load.
+    if now < checked then return end
+    checked = now + 1
+    for key, b in pairs(broken) do
+      local state = DCT.valid(b.m) and b.m:GetCondition()
+      if state == STARTING then
+        b.since = b.since or now
+        if now - b.since > RESTART then set_state(b.m, OK, 0); book[key], broken[key] = nil, nil end
+      elseif state ~= BROKEN then book[key], broken[key] = nil, nil end
     end
   end
 

@@ -1,7 +1,7 @@
 {
   "id": "DCTWar",
   "name": "DCT War",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "p0st21",
   "description": "Weapons for your data center: build a weapon station and buy a wrench, a pistol, a rifle, an EMP zapper and a rocket launcher with company money.",
   "min_modkit": "0.8.9",
