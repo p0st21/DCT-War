@@ -3,8 +3,8 @@
 Weapons for DataCenter Tycoon, built with [DCT ModKit](https://github.com/MajinBarx/DCTModKit).
 
 > **In development.** Drawing, firing and the reaction of staff were checked in the game (1.0.2b, ModKit 0.9.0) with version 0.1.0.
-> Breaking and stunning a machine were checked on a large transformer, which a service bot then repaired. Still to be checked in the
-> game: the new models, animations and the weapon station, and hitting machines with real shots.
+> Machine damage was checked with 0.2.1: large transformers shot with weapons were repaired by service bots, and a broken cryo plant
+> was repaired by hand. Substations and micro reactors, and the look of the models, animations and weapon station, are still to be checked.
 
 ## What it does
 
