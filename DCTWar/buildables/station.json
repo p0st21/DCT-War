@@ -1,0 +1,15 @@
+{
+  "buildables": [
+    {
+      "id": "WeaponStation",
+      "base": "Desk",
+      "class": "/Game/DCT/Interactables/Decor/BP_DCT_StorageShelf.BP_DCT_StorageShelf_C",
+      "name": "Weapon station",
+      "description": "An armory for the data center. Look at it and press E to buy and equip weapons and ammo.",
+      "price": 5000,
+      "footprint": { "size": [60, 120, 216], "center": [0, 0, 108] },
+      "picture": "station.png",
+      "model": { "file": "models/station.obj", "up": "z", "scale": 1 }
+    }
+  ]
+}

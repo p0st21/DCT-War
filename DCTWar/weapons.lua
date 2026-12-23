@@ -7,32 +7,32 @@ W.order = { "wrench", "pistol", "rifle", "zapper", "rocket" }
 W.list = {
   wrench = {
     name = "Service wrench", kind = "melee", detail = "Swings at whatever is in front of you. Needs no ammo.",
-    damage = 25, interval = 0.55, range = 220, spread = 0, kick = 3,
-    price = 500, level = 1, model = "wrench", hold = { 48, 20, -24 },
+    damage = 25, interval = 0.55, range = 220, spread = 0, kick = 0,
+    price = 500, level = 1, hold = { 48, 20, -24 },
   },
   pistol = {
     name = "Pistol", kind = "bullet", detail = "One shot per click, 12 rounds.",
     damage = 15, interval = 0.18, range = 8000, spread = 0.5, kick = 2.5,
-    mag = 12, reload = 1.2, pack = 48, pack_price = 150, max_reserve = 240,
-    price = 2500, level = 1, model = "pistol", hold = { 46, 15, -17 }, muzzle = 17,
+    mag = 12, reload = 1.5, pack = 48, pack_price = 150, max_reserve = 240,
+    price = 2500, level = 1, hold = { 46, 15, -17 }, muzzle = { 16.5, 5.5 }, casing = { 4, 7 },
   },
   rifle = {
     name = "Rifle", kind = "bullet", auto = true, detail = "Keeps firing while you hold the button, 30 rounds.",
     damage = 10, interval = 0.1, range = 12000, spread = 1.2, kick = 1.2,
-    mag = 30, reload = 1.8, pack = 90, pack_price = 600, max_reserve = 450,
-    price = 25000, level = 4, model = "rifle", hold = { 44, 15, -18 }, muzzle = 46,
+    mag = 30, reload = 2.1, pack = 90, pack_price = 600, max_reserve = 450,
+    price = 25000, level = 4, hold = { 44, 15, -19 }, muzzle = { 54.5, 5.6 }, casing = { 4, 6 },
   },
   zapper = {
     name = "EMP zapper", kind = "emp", detail = "Knocks a machine out for a few seconds without damaging it.",
     damage = 0, stun = 10, interval = 0.9, range = 2500, spread = 0, kick = 1.5,
     mag = 5, reload = 2.0, pack = 10, pack_price = 1500, max_reserve = 60,
-    price = 60000, level = 6, model = "zapper", hold = { 46, 15, -18 }, muzzle = 26,
+    price = 60000, level = 6, hold = { 46, 15, -18 }, muzzle = { 31, 4.6 },
   },
   rocket = {
     name = "Rocket launcher", kind = "rocket", detail = "A slow rocket with a 4 m blast. One round at a time.",
     damage = 120, blast = 400, speed = 3500, interval = 0.8, range = 15000, spread = 0, kick = 7,
-    mag = 1, reload = 2.4, pack = 4, pack_price = 8000, max_reserve = 20,
-    price = 250000, level = 8, model = "rocket", hold = { 40, 22, -14 }, muzzle = 48,
+    mag = 1, reload = 2.8, pack = 4, pack_price = 8000, max_reserve = 20,
+    price = 250000, level = 8, hold = { 42, 23, -17 }, muzzle = { 40, 6 },
   },
 }
 for id, w in pairs(W.list) do w.id = id end

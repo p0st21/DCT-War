@@ -37,6 +37,12 @@ function C.reload(g, now)
   return true
 end
 
+-- How far the reload is, 0 to 1, or nil.
+function C.reload_progress(g, now)
+  if not g.reload_until then return nil end
+  return math.max(0, math.min(1, 1 - (g.reload_until - now) / g.w.reload))
+end
+
 -- Finishes a reload when its time is over. true at that moment.
 function C.update(g, now)
   if not g.reload_until or now < g.reload_until then return false end

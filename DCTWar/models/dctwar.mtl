@@ -1,0 +1,65 @@
+newmtl navy
+Kd 0.0242 0.0296 0.0467
+
+newmtl ink
+Kd 0.0091 0.0110 0.0168
+
+newmtl slate
+Kd 0.0685 0.0844 0.1248
+
+newmtl steel
+Kd 0.2705 0.3185 0.4072
+
+newmtl light
+Kd 0.5647 0.6308 0.7454
+
+newmtl white
+Kd 0.8148 0.8550 0.9216
+
+newmtl rubber
+Kd 0.0168 0.0185 0.0242
+
+newmtl brass
+Kd 0.6939 0.3712 0.0529
+
+newmtl copper
+Kd 0.5520 0.1620 0.0423
+
+newmtl yellow
+Kd 1.0000 0.4793 0.0273
+
+newmtl red
+Kd 0.8714 0.0802 0.0685
+
+newmtl orange
+Kd 1.0000 0.1946 0.0331
+
+newmtl teal
+Kd 0.0242 0.3663 0.3278
+
+newmtl cyan
+Kd 0.0953 0.7682 1.0000
+
+newmtl purple
+Kd 0.2542 0.1070 0.8714
+
+newmtl olive
+Kd 0.1329 0.1620 0.0782
+
+newmtl olivedark
+Kd 0.0630 0.0782 0.0409
+
+newmtl blue
+Kd 0.0782 0.2122 0.5520
+
+newmtl bluedark
+Kd 0.0369 0.0976 0.2623
+
+newmtl board
+Kd 0.7231 0.7157 0.6514
+
+newmtl hole
+Kd 0.4564 0.4508 0.4072
+
+newmtl wood
+Kd 0.4851 0.2542 0.1022

@@ -2,12 +2,13 @@
 
 Weapons for DataCenter Tycoon, built with [DCT ModKit](https://github.com/MajinBarx/DCTModKit).
 
-> **In development.** The mod loads and its tests pass in the game (1.0.2b, ModKit 0.9.0), and the reaction of staff was checked
-> there. Drawing and firing the weapons is not confirmed yet, and damage to machines is switched off in the code until it is.
+> **In development.** Drawing, firing and the reaction of staff were checked in the game (1.0.2b, ModKit 0.9.0) with version 0.1.0.
+> The models, animations and weapon station of 0.2.0 are not checked in the game yet. Damage to machines is switched off in the code.
 
 ## What it does
 
-Buy weapons and ammo in the armory with company money. What you own is stored with your save.
+Build a **weapon station** ($5,000), look at it and press **E** to buy and equip weapons and ammo with company money.
+What you own is stored with your save. The weapons have moving parts, and animations for drawing, firing and reloading.
 
 | Weapon | Price | Level | |
 |---|---|---|---|
@@ -25,23 +26,25 @@ Buy weapons and ammo in the armory with company money. What you own is stored wi
 ## Install
 
 Copy the `DCTWar` folder into `DCTMods` in the game folder, or run `deploy.ps1`. Then restart the game.
-**Back up your saves first.**
+**Back up your saves first.** If you remove the mod, the weapon stations you built are gone from your save.
 
 ## Keys
 
 | Key | Action |
 |---|---|
-| F5 | Armory |
+| E | Armory, at a weapon station |
 | H | Draw or put away the weapon |
 | Left mouse | Fire |
 | R | Reload |
 | X | Next weapon |
 
+The setting "armory key" (off by default) also opens the armory with F5, anywhere.
+
 Weapons don't fire while a menu is open, while you build, sit or carry a cable.
 
 ## Settings
 
-Keys, damage to machines, staff reactions, damage factor, free weapons and volume: in the launcher or in `config.json`.
+Keys, armory key, damage to machines, staff reactions, damage factor, free weapons and volume: in the launcher or in `config.json`.
 
 ## Co-op
 
@@ -49,7 +52,8 @@ Single player and host only. Guests can't use weapons, and other players don't s
 
 ## Development
 
-`node tools/make_models.mjs` writes the models. `npm install` in `tools/`, then `node tools/test.mjs`, runs the tests without the
+The models are built in Blender by `tools/blender/build.py`. The animations are keyframes in `DCTWar/anims.lua`;
+`node tools/preview.mjs out.json` and `tools/blender/animate.py` put them on the models in Blender. `npm install` in `tools/`, then `node tools/test.mjs`, runs the tests without the
 game (needs the ModKit clone in `DCTModKit/`).
 
 ## License

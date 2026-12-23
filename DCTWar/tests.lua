@@ -1,6 +1,7 @@
 -- Tests of the pure rules, as { name, fn }. They run in the game (DCT.test) and outside it (tools/test.mjs).
 local W = require("weapons")
 local C = require("combat")
+local A = require("anims")
 
 local function same(a, b, what)
   if a ~= b then error(string.format("%s: %s, expected %s", what, tostring(a), tostring(b)), 2) end
@@ -61,7 +62,7 @@ return {
     same(C.reload(g, 0.1), false, "only once")
     same(C.trigger(g, 0.5, true, true), nil, "no shot while reloading")
     same(C.update(g, 1), false, "not done")
-    same(C.update(g, 1.3), true, "done")
+    same(C.update(g, 1.6), true, "done")
     same(g.ammo.mag, 5, "magazine"); same(g.ammo.reserve, 0, "reserve")
     same(C.reload(g, 2), false, "nothing left")
   end },
@@ -89,6 +90,51 @@ return {
     p, e = C.hurt(b, 1, 500, 3); same(p, C.BROKEN_AT, "capped"); same(e, "broken", "broken")
     same(C.points(b, 2, 0), 0, "other machine")
     p, e = C.hurt({}, 1, 120, 0); same(e, "broken", "one rocket")
+  end },
+  { "anims: tracks are in order and end where they began", function()
+    for id, a in pairs(A.list) do
+      assert(W.get(id), id)
+      for _, kind in ipairs({ "draw", "fire", "reload" }) do
+        for part, track in pairs(a[kind] and a[kind].tracks or {}) do
+          local what, last, known = id .. " " .. kind .. " " .. part, -1, false
+          for _, n in ipairs(a.parts) do known = known or n == part end
+          assert(known, what .. ": no such part")
+          for _, k in ipairs(track) do assert(k[1] > last and k[1] <= 1, what .. ": time " .. k[1]); last = k[1] end
+          same(last, 1, what .. ": end")
+          local p = A.sample(track, 1)
+          same(p.x == 0 and p.y == 0 and p.z == 0 and p.pitch == 0 and p.yaw == 0 and p.roll % 360 == 0 and not p.hide, true, what .. ": rest")
+        end
+      end
+      if W.get(id).mag then assert(a.reload, id .. ": no reload") end
+    end
+  end },
+  { "anims: no part jumps while it can be seen", function()
+    for id, a in pairs(A.list) do
+      local before
+      for i = 0, 1000 do
+        local p = A.pose(id, { reload = a.reload and i / 1000 or nil, empty = i < 1000 })
+        for name, now in pairs(p) do
+          local b = before and before[name]
+          if b and not b.hide and not now.hide then
+            local d = math.max(math.abs(now.x - b.x), math.abs(now.y - b.y), math.abs(now.z - b.z))
+            assert(d < 4.5, string.format("%s %s jumps %.1f cm at %.3f", id, name, d, i / 1000))
+          end
+        end
+        before = p
+      end
+    end
+  end },
+  { "anims: an empty pistol stays open until the reload ends", function()
+    same(A.pose("pistol", { empty = true }).slide.x, -4.4, "open")
+    same(A.pose("pistol", { empty = true, reload = 0.5 }).slide.x, -4.4, "while reloading")
+    same(A.pose("pistol", { empty = true, reload = 0.9 }).slide.x, 0, "closed")
+    same(A.pose("rocket", { empty = true }).mag.hide, true, "no rocket")
+    same(A.pose("rocket", { empty = true, reload = 0.9 }).mag.hide, false, "new rocket")
+  end },
+  { "anims: every reload sound comes once", function()
+    local n = 0
+    for i = 1, 200 do n = n + #A.events("rifle", (i - 1) / 200, i / 200) end
+    same(n, 4, "sounds")
   end },
   { "combat: a cooldown per person", function()
     local b = {}

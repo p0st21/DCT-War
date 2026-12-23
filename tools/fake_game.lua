@@ -27,12 +27,28 @@ end
 local W = require("weapons")
 for _, id in ipairs(W.order) do
   check("model: " .. id, function()
-    local m = mesh.load_file("models/" .. W.get(id).model .. ".obj", { up = "z", scale = 1 })
-    assert(m.triangles > 20, "few triangles")
-    for _, s in ipairs(m.sections) do assert(m.colors[s.material], "no colour " .. s.material) end
-    if W.get(id).muzzle then assert(math.abs(m.bounds.max.X - W.get(id).muzzle) <= 2, "muzzle at " .. m.bounds.max.X) end
+    local front, total = -1e9, 0
+    for _, part in ipairs(require("anims").list[id].parts) do
+      local m = mesh.load_file("models/" .. id .. "_" .. part .. ".obj", { up = "z", scale = 1 })
+      total, front = total + m.triangles, math.max(front, part ~= "mag" and m.bounds.max.X or front)
+      for _, s in ipairs(m.sections) do assert(m.colors[s.material], "no colour " .. s.material) end
+    end
+    assert(total > 500 and total < 8000, "triangles: " .. total)
+    local muzzle = W.get(id).muzzle
+    if muzzle then assert(math.abs(front - muzzle[1]) <= 3, "muzzle at " .. front) end
   end)
 end
+local station_groups
+check("model: station", function()
+  local m = mesh.load_file("models/station.obj", { up = "z", scale = 1 })
+  assert(m.triangles < 40000, "triangles: " .. m.triangles)
+  local b = m.bounds
+  assert(b.max.X <= 31 and b.min.X >= -31 and b.max.Y <= 61 and b.min.Y >= -61 and b.min.Z >= -0.1 and b.max.Z <= 220,
+    string.format("size %g..%g %g..%g %g..%g", b.min.X, b.max.X, b.min.Y, b.max.Y, b.min.Z, b.max.Z))
+  station_groups = {}
+  for _, g in ipairs(m.groups) do station_groups[g] = true end
+  for _, id in ipairs(W.order) do assert(station_groups[id], "no group " .. id) end
+end)
 
 -- The fake game -----------------------------------------------------------------------------------------------
 local clock, events, keys, timers, tests, warnings, toasts = 0, {}, {}, {}, {}, {}, {}
@@ -75,9 +91,12 @@ StaticFindObject = function() return obj({}) end
 StaticConstructObject = function() return obj({ AddChildToCanvas = function() return obj({}) end }) end
 LoadAsset = function() end
 
-local fake_menu
+local fake_menu, stations, prompts_made, wall = {}, {}, {}, {}
+local wall_look = { show = function(_, g, on) assert(station_groups[g], "no group " .. g); wall[g] = on end }
 DCT = {
-  config = function(d) return d end, warn = function(f, ...) warnings[#warnings + 1] = string.format(f, ...) end, log = function() end,
+  placed = function(id) return id == "WeaponStation" and stations or nil end,
+  prompt = function(a, o) assert(not prompts_made[a], "two prompts"); prompts_made[a] = o; return {} end,
+  config = function(d) d.armory_key = USE_KEY == true; return d end, warn = function(f, ...) warnings[#warnings + 1] = string.format(f, ...) end, log = function() end,
   toast = function(t) toasts[#toasts + 1] = t end, on = function(e, f) events[e] = f end, key = function(k, f) keys[k] = f end,
   every = function(_, f) timers[#timers + 1] = f end, test = function(n, f) tests[n] = f end,
   save_data = function() return save end, has_authority = function() return authority end,
@@ -87,8 +106,8 @@ DCT = {
   object = function(p) return p:find("Kismet") and ksl or obj({}) end, settings = function() return slap_settings end,
   find_all = function(c) return c == "DCTEmployee" and { worker } or { machine } end, placed_owner = function() return nil end,
   game_state = function() return { Staff = { Employees = setmetatable({ member }, { __index = { GetArrayNum = function() return 1 end } }) } } end,
-  shape = function() shapes = shapes + 1; return obj({}) end, blocks_clear = function() end,
-  mesh = { load = function(f) return f end, apply = function() return { component = obj({}) } end },
+  shape = function() shapes = shapes + 1; return obj({ StaticMeshComponent = obj({}) }) end, blocks_clear = function() end,
+  mesh = { load = function(f) return f end, apply = function() return { component = obj({}) } end, look_of = function(a) return prompts_made[a] and wall_look or nil end },
   ui = { style = function() return {} end, text = function() return obj({}) end,
     menu = function(o) fake_menu = o; local m = { open_now = false }
       function m:is_open() return self.open_now end
@@ -111,12 +130,13 @@ local function row(title) return assert(fake_menu.rows[title], "no row " .. titl
 local function no_warnings() eq(#warnings, 0, "warnings (" .. tostring(warnings[1]) .. ")") end
 
 check("game: loads", function()
+  USE_KEY = true
   assert(load(js_file("main"), "@main.lua"))()
   run(0.1, true); keys.F5(); eq(toasts[1], nil, "nothing before a save")
   events.map_loaded(); events.save_loaded("slot", "name"); events.game_ready()
   no_warnings()
 end)
-check("game: drawing without a weapon explains itself", function() keys.H(); assert(toasts[#toasts]:find("armory"), "toast"); toasts = {} end)
+check("game: drawing without a weapon explains itself", function() keys.H(); assert(toasts[#toasts]:find("station"), "toast"); toasts = {} end)
 check("game: buying takes the money once", function()
   keys.F5()
   eq(row("Rifle").value, "Level 4", "locked"); row("Rifle").fn(); eq(money, 3000, "locked weapon")
@@ -139,7 +159,7 @@ check("game: machines are left alone while that is unverified", function()
   for _ = 1, 9 do click() end
   eq(machine.Condition, 0, "condition"); eq(machine.reps, 0, "calls"); eq(member.Mood, 50, "mood")
 end)
-check("game: reload", function() keys.R(); run(1.5); eq(save.ammo.pistol.mag, 12, "magazine"); eq(save.ammo.pistol.reserve, 38, "reserve"); no_warnings() end)
+check("game: reload", function() keys.R(); run(1.6); eq(save.ammo.pistol.mag, 12, "magazine"); eq(save.ammo.pistol.reserve, 38, "reserve"); no_warnings() end)
 
 -- From here on with the switches on, as after the check in the game.
 local T
@@ -181,6 +201,17 @@ check("game: long bursts reuse their tracers", function()
   save.ammo.rifle.reserve = 450; use("rifle"); run(5, true); local n = shapes; save.ammo.rifle.reserve = 450; run(60, true)
   assert(shapes - n <= 1, "new shapes: " .. shapes - n); run(0.1)
 end)
+check("game: the station opens the armory and shows the weapons", function()
+  local s = obj({}); stations[1] = s; run(0.6); run(0.6)
+  assert(prompts_made[s], "no prompt"); eq(wall.rifle, false, "the rifle is in the hand"); eq(wall.pistol, true, "the pistol hangs there")
+  prompts_made[s].fn(); run(0.1); assert(row("Pistol"), "menu"); eq(player.bShowMouseCursor, true, "open"); run(0.6); eq(wall.rifle, true, "put back")
+  keys.F5(); run(0.6); eq(wall.rifle, false, "in the hand again"); no_warnings()
+end)
+check("game: without the setting there is no armory key", function()
+  local k, e, t, ts = keys, events, timers, tests; keys, events, timers, tests, USE_KEY = {}, {}, {}, {}, false
+  assert(load(js_file("main"), "@main.lua"))(); eq(keys.F5, nil, "key"); assert(keys.H, "other keys")
+  keys, events, timers, tests = k, e, t, ts
+end)
 check("game: a guest can't draw", function() keys.H(); authority = false; toasts = {}; keys.H(); assert(toasts[1]:find("host"), "toast"); authority = true end)
 check("game: an error puts the weapon away once", function()
   keys.H(); run(0.1); local old = player.PlayerCameraManager.GetCameraRotation
@@ -188,8 +219,8 @@ check("game: an error puts the weapon away once", function()
   run(0.5, true); eq(#warnings, 1, "warnings"); player.PlayerCameraManager.GetCameraRotation = old; warnings = {}
 end)
 check("game: loading another save forgets the old one", function()
-  save = {}; events.map_loaded(); run(0.1, true); events.save_loaded(); events.game_ready(); toasts = {}; run(0.1); keys.H()
-  assert(toasts[1]:find("armory"), "no weapon in the new save"); no_warnings()
+  save, prompts_made = {}, {}; events.map_loaded(); run(0.1, true); events.save_loaded(); events.game_ready(); toasts = {}; run(0.1); keys.H()
+  assert(toasts[1]:find("station"), "no weapon in the new save"); no_warnings()
 end)
 for name, fn in pairs(tests) do if name:find("^game") then check("in-game test runs: " .. name, fn) end end
 

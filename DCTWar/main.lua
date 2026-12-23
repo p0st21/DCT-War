@@ -1,9 +1,10 @@
 -- DCT War: weapons for DataCenter Tycoon. Host / single player only.
 local W = require("weapons")
 local C = require("combat")
+local A = require("anims")
 
 local cfg = DCT.config({
-  key_armory = "F5", key_draw = "H", key_reload = "R", key_next = "X",
+  armory_key = false, key_armory = "F5", key_draw = "H", key_reload = "R", key_next = "X",
   damage_machines = true, staff_react = true, damage_factor = 1, free = false, volume = 70,
 })
 
@@ -84,12 +85,16 @@ end
 
 local armory = require("armory")(DCT, cfg, { data = function() return ready and data or nil end, equip = equip, ammo = ammo })
 
+-- The station on the wall, instead of a key
+local station = require("station")(DCT, function() if ready and not armory:is_open() then armory:open() end end)
+DCT.every(500, function() if ready then station.update(S.shown and S.id or nil) end end)
+
 local function draw()
   if S.drawn then holster(); return end
   if not (ready and data) then return end
   if not DCT.has_authority() then DCT.toast("DCT War only works for the host", "warning"); return end
   local id = data.last and data.owned[data.last] and data.last or W.next_owned(nil, data.owned, 1)
-  if not id then DCT.toast("No weapon yet: open the armory with " .. cfg.key_armory, "info"); return end
+  if not id then DCT.toast("No weapon yet: build a weapon station (Decoration) and press E at it", "info"); return end
   equip(id)
 end
 
@@ -119,7 +124,7 @@ local function shoot(w, t)
   local cam = DCT.player().PlayerCameraManager
   local l, r = cam:GetCameraLocation(), cam:GetCameraRotation()
   local from, pitch, yaw = { X = l.X, Y = l.Y, Z = l.Z }, r.Pitch, r.Yaw
-  V.kick(w)
+  V.kick(w, t)
   if w.kind == "rocket" then
     local at = V.muzzle(w, from, pitch, yaw)
     V.sound("shot", at)
@@ -133,6 +138,7 @@ local function shoot(w, t)
   else
     local muzzle = V.muzzle(w, from, pitch, yaw)
     V.sound(w.kind == "emp" and "zap" or "shot", muzzle)
+    if w.kind == "bullet" then V.flash(w, t); V.casing(w, from, pitch, yaw, t) end
     V.tracer(muzzle, hit.at, w.kind == "emp", t)
   end
   impact(w, hit, t)
@@ -169,7 +175,7 @@ local function tick()
   local dt = math.min(0.1, math.max(0.001, t - (S.last or t)))
   S.last = t
   T.update(t)
-  V.fade_tracers(t)
+  V.fade(t, dt)
   fly(dt, t)
   if not S.drawn then return end
 
@@ -182,10 +188,15 @@ local function tick()
   S.gun = g
   local w = g.w
   S.shown = true
-  V.hold(w)
+  V.hold(w, t)
   H.show(true)
 
-  if C.update(g, t) then V.sound("reload", DCT.player().PlayerCameraManager:GetCameraLocation()) end
+  local progress = C.reload_progress(g, t)
+  if progress then
+    for _, e in ipairs(A.events(w.id, S.reload_at or 0, progress)) do V.sound(e, DCT.player().PlayerCameraManager:GetCameraLocation()) end
+  end
+  S.reload_at = progress
+  if C.update(g, t) then S.reload_at = nil end
   local down = is_down(FIRE)
   if not down then S.wait_release = false end
   local what = nil
@@ -197,7 +208,7 @@ local function tick()
     V.sound("empty", DCT.player().PlayerCameraManager:GetCameraLocation())
   end
   if w.mag and g.ammo.mag == 0 then C.reload(g, t) end
-  V.update(w, dt, g.reload_until and 1 or 0)
+  V.update(w, t, dt, C.reload_progress(g, t), w.mag ~= nil and g.ammo.mag == 0)
   H.update(w.name, ammo_line(g, t), t)
 end
 
@@ -214,7 +225,7 @@ end)
 
 DCT.on("map_loaded", function()
   ready, data, guns, S = false, nil, {}, {}
-  T.reset(); V.reset(); H.reset()
+  T.reset(); V.reset(); H.reset(); station.reset()
 end)
 DCT.on("save_loaded", take_data)          -- can come a second time with the joined data of the save
 DCT.on("game_ready", function()
@@ -233,10 +244,12 @@ local function bind(setting, fallback, fn)
   DCT.key(key, fn)
 end
 
-bind("key_armory", "F5", function() if armory:is_open() then armory:close() elseif ready then armory:open() end end)
+if cfg.armory_key then
+  bind("key_armory", "F5", function() if armory:is_open() then armory:close() elseif ready then armory:open() end end)
+end
 bind("key_draw", "H", function() if S.drawn or player_free() then draw() end end)
 bind("key_reload", "R", function()
-  if S.drawn and S.gun and player_free() and C.reload(S.gun, now()) then V.sound("reload", DCT.player().PlayerCameraManager:GetCameraLocation()) end
+  if S.drawn and S.gun and player_free() then C.reload(S.gun, now()) end
 end)
 bind("key_next", "X", function()
   if not (S.drawn and player_free()) then return end
@@ -271,4 +284,4 @@ DCT.test("game: looking along the camera works", function()
   return tostring(hit.kind)
 end)
 
-DCT.log("armory %s, draw %s, reload %s, next %s", cfg.key_armory, cfg.key_draw, cfg.key_reload, cfg.key_next)
+DCT.log("armory at the weapon station%s, draw %s, reload %s, next %s", cfg.armory_key and " or " .. cfg.key_armory or "", cfg.key_draw, cfg.key_reload, cfg.key_next)
