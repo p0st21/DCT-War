@@ -22,7 +22,7 @@ What you own is stored with your save. The weapons have moving parts, and animat
 
 Machines break after enough damage and are repaired the normal way, by you or a service bot. This works on large transformers,
 substations, micro reactors and cryo plants. Smaller generators and cooling units take no damage yet. Damage fades when you stop
-shooting. A broken machine stops working, so think before you shoot at your power supply: "damage to machines" can be switched off.
+shooting. Only transformers and cryo plants have been tested in the game so far. A broken machine stops working, so think before you shoot at your power supply: "damage to machines" can be switched off.
 
 ## Requirements
 
@@ -31,7 +31,10 @@ shooting. A broken machine stops working, so think before you shoot at your powe
 
 ## Install
 
-Copy the `DCTWar` folder into `DCTMods` in the game folder, or run `deploy.ps1`. Then restart the game.
+1. Download `DCTWar-v….zip` from [Releases](https://github.com/p0st21/DCT-War/releases).
+2. Drop the ZIP into the launcher's window, or unpack it so that `DCTMods/DCTWar/mod.json` is in the game folder.
+3. Restart the game.
+
 **Back up your saves first.** If you remove the mod, the weapon stations you built are gone from your save.
 
 ## Keys
